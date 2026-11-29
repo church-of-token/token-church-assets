@@ -1,7 +1,8 @@
 """토큰교 릴스 BGM 생성기 (저작권 걱정 없는 자작 음원).
 
 분위기: 근엄한 성당 오르간으로 시작 → 훅이 끝나는 순간 비트 드랍 (밈 릴스 문법).
-사용: python3 tools/make_bgm.py <길이초> <드랍초> <out.wav> [--bpm 140] [--key A]
+사용: python3 tools/make_bgm.py <길이초> <드랍초> <out.wav> [--bpm 140] [--transpose 0] [--mode minor|major] [--seed 7]
+릴스마다 분위기에 맞게 bpm·조·mode를 바꿔 쓴다 (예: 사건·경고=minor 140, 계명=minor 낮은 조, 실천법=major 120).
 릴스 합치기: ffmpeg -i reel.mp4 -i bgm.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest out.mp4
 """
 import sys, argparse, subprocess, os
@@ -12,6 +13,8 @@ SR = 44100
 ap = argparse.ArgumentParser()
 ap.add_argument("dur", type=float); ap.add_argument("drop", type=float); ap.add_argument("out")
 ap.add_argument("--bpm", type=float, default=140); ap.add_argument("--seed", type=int, default=7)
+ap.add_argument("--transpose", type=int, default=0, help="반음 단위 조옮김")
+ap.add_argument("--mode", choices=["minor", "major"], default="minor", help="minor=근엄·긴장, major=밝게")
 a = ap.parse_args()
 rng = np.random.default_rng(a.seed)
 N = int(a.dur * SR); t = np.arange(N) / SR
@@ -28,7 +31,8 @@ def hp(x, f):
 
 # 코드 진행 (A단조: Am - F - C - G), 한 코드 = 2박
 beat = 60 / a.bpm
-prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
+prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] if a.mode == "minor" else [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]]
+prog = [[m + a.transpose for m in c] for c in prog]
 chord_len = beat * 4  # 1마디(140bpm 기준 약 1.7초)
 
 # 오르간: 하모닉 합성 + 약한 비브라토
